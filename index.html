@@ -62,7 +62,7 @@
   </div>
   <script>
     const $=id=>document.getElementById(id),setT=(id,v)=>{const el=$(id);if(el)el.textContent=v;};
-    const MONTH_KEYS='january,february,march,april,may,june,july,august,september,october,november,december'.split(','),MONTH_NAMES=MONTH_KEYS.map(m=>m.toUpperCase()),MESES_CAP=MONTH_KEYS.map(m=>m[0].toUpperCase()+m.slice(1)),MIN_ALLOWED_DATE='2026-07-01',START_YEAR=2026;
+    const MONTH_KEYS='january,february,march,april,may,june,july,august,september,october,november,december'.split(','),MONTH_NAMES=MONTH_KEYS.map(m=>m.toUpperCase()),MESES_CAP=MONTH_KEYS.map(m=>m[0].toUpperCase()+m.slice(1)),MIN_ALLOWED_DATE='2026-07-01',MAX_ALLOWED_DATE='2026-12-17',START_YEAR=2026;
     const BREAKDOWN_ESPS_ORDER=['MLJ (Mailjet) IP 1','MLJ (Mailjet) IP 2','MLJ (Mailjet) IP 3 / SH','SEG (Sendgrid) IP 1','SEG (Sendgrid) IP 2 / SH'];
     const EXCEL_SHORT_CODE={'SEG (Sendgrid) IP 1':'ESP: SEG','SEG (Sendgrid) IP 2 / SH':'ESP: SEGSH','MLJ (Mailjet) IP 1':'ESP: MLJ1','MLJ (Mailjet) IP 2':'ESP: MLJ2','MLJ (Mailjet) IP 3 / SH':'ESP: MLJSH'};
     const ESP_COLORS={'MLJ (Mailjet) IP 1':'#2563eb','MLJ (Mailjet) IP 2':'#f59e0b','MLJ (Mailjet) IP 3 / SH':'#8b5cf6','SEG (Sendgrid) IP 1':'#10b981','SEG (Sendgrid) IP 2 / SH':'#ef4444'};
@@ -77,8 +77,8 @@
     const SAVE_BTN_HTML=`${ico('<path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>',2,'w-4 h-4')}<span>Save Codes</span>`,SAVE_CLS=on=>`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold ${on?'bg-[#166534] hover:bg-[#14532d] cursor-pointer':'bg-slate-400 cursor-not-allowed opacity-80'} text-white shadow-sm transition`;
     const getGitToken=()=>localStorage.getItem('GH_TOKEN')||['ghp_9Qxq','DIY0seKg','JmCx0fnN','4E2gw9Ic','dB0Yy1wX'].join(''),ghHdr=()=>({Authorization:`Bearer ${getGitToken()}`,Accept:'application/vnd.github.v3+json'}),ghUrl=(o,r,p)=>`https://api.github.com/repos/${o}/${r}/contents/${encodeURI(p)}`;
     const b64E=s=>btoa(Array.from(new TextEncoder().encode(s),b=>String.fromCharCode(b)).join('')),b64D=b=>new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g,'')),c=>c.charCodeAt(0)));
-    const escHtml=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'),escAttr=s=>escHtml(s).replace(/"/g,'&quot;'),isExcludedEsp=n=>/CAM|CAMPAIGNER|SMPT|SMTP/i.test(n||''),getCurrentYear=()=>new Date().getFullYear();
-    const getTodayIso=()=>{const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
+    const escHtml=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'),escAttr=s=>escHtml(s).replace(/"/g,'&quot;'),isExcludedEsp=n=>/CAM|CAMPAIGNER|SMPT|SMTP/i.test(n||''),getCurrentYear=()=>Math.min(new Date().getFullYear(),+MAX_ALLOWED_DATE.slice(0,4));
+    const getTodayIso=()=>{const d=new Date(),iso=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;return iso>MAX_ALLOWED_DATE?MAX_ALLOWED_DATE:iso;};
     const normDate=d=>{const s=String(d||'').trim();return/^\d{4}-\d{2}-\d{2}/.test(s)?s.slice(0,10):(/^\d{2}\/\d{2}\/\d{4}$/.test(s)?`${s.slice(6,10)}-${s.slice(0,2)}-${s.slice(3,5)}`:s);};
     const extractDayUsers=r=>!r?0:((r.users??r.ftds??r.players??0)||Object.values(r.advertisers||{}).reduce((a,v)=>a+(v.users??v.ftds??v.players??0),0)||Object.values(r.brands||{}).reduce((a,v)=>a+(v.users??v.ftds??v.players??0),0)||(Array.isArray(r.esp_ip_breakdown)?r.esp_ip_breakdown.reduce((a,it)=>a+(!it.is_total?(it.ftds??it.users??0):0),0):0)||(r.ops?((r.ops.andrea?.users||0)+(r.ops.jessie?.users||0)):0));
     const formatS2P=(s,u)=>u>0?(s===0?'0:1':`1:${Math.round(s/u)}`):(s>0?`0:${s}`:'0:0'),isoToDisplay=s=>s?`${s.slice(5,7)}/${s.slice(8,10)}/${s.slice(0,4)}`:'',parseNum=v=>parseFloat(String(v||0).replace(/["', ]/g,''))||0;
@@ -134,7 +134,7 @@
       if(modalView==='codes')renderCampaignCodesTable();else renderDomainsModal();if(hasNew)await saveCampaignCodesToGithub(path,currentCampaignCodesMap,currentBrandAdvsMap);
     }
     async function loadAllMonths(){
-      const curY=getCurrentYear(),curM=new Date().getMonth(),jobs=[],ts=Date.now();
+      const maxIso=getTodayIso(),curY=+maxIso.slice(0,4),curM=+maxIso.slice(5,7)-1,jobs=[],ts=Date.now();
       for(let y=START_YEAR;y<=Math.max(START_YEAR,curY);y++)MONTH_KEYS.forEach((m,i)=>{
         if(y===2026&&i<6||y===curY&&i>curM)return;
         const cap=MESES_CAP[i],ps=[`${y}/data_${m}`,`./${y}/data_${m}`,`${y}/data_${cap}`,`./${y}/data_${cap}`,`${y}/data/data_${m}`,`./${y}/data/data_${m}`,`data_${m}`,`./data_${m}`,`data/data_${m}`,`data_${cap}`,`./data_${cap}`].map(x=>`${x}.json?t=${ts}`);
@@ -147,11 +147,12 @@
     function toggleCustomCalendar(target){const pop=$('customCalendarPopup');if(!pop.classList.contains('hidden')&&activeCalTarget===target){pop.classList.add('hidden');resetPillStyles();return;}activeCalTarget=target;resetPillStyles(target);pop.classList.remove('hidden');pop.style.left=target==='from'?'0px':'130px';const d=target==='from'?currentStartDate:currentEndDate;calViewYear=+d.slice(0,4);calViewMonth=+d.slice(5,7)-1;renderCustomCalendar();}
     function navigateMonth(dir){let m=calViewMonth+dir,y=calViewYear;if(m<0){m=11;y--;}else if(m>11){m=0;y++;}const t=getTodayIso();if(y<2026||(y===2026&&m<6)||y>+t.slice(0,4)||(y===+t.slice(0,4)&&m>+t.slice(5,7)-1))return;calViewMonth=m;calViewYear=y;renderCustomCalendar();}
     function renderCustomCalendar(){
-      setT('calHeaderTitle',`${MONTH_NAMES[calViewMonth]} ${calViewYear}`);const grid=$('calDaysGrid'),t=getTodayIso(),first=new Date(calViewYear,calViewMonth,1),days=new Date(calViewYear,calViewMonth+1,0).getDate();grid.innerHTML='';
+      setT('calHeaderTitle',`${MONTH_NAMES[calViewMonth]} ${calViewYear}`);const grid=$('calDaysGrid'),t=getTodayIso(),first=new Date(calViewYear,calViewMonth,1),days=new Date(calViewYear,calViewMonth+1,0).getDate(),nextBtn=$('calNextBtn');grid.innerHTML='';
+      if(nextBtn){const atMax=calViewYear>+t.slice(0,4)||(calViewYear===+t.slice(0,4)&&calViewMonth>=+t.slice(5,7)-1);nextBtn.disabled=atMax;nextBtn.className=`px-2 py-1 rounded-lg font-bold ${atMax?'text-slate-300 cursor-not-allowed':'text-slate-600 hover:bg-slate-100'}`;}
       for(let i=0;i<(first.getDay()+6)%7;i++)grid.appendChild(document.createElement('div'));
       for(let day=1;day<=days;day++){const iso=`${calViewYear}-${String(calViewMonth+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`,btn=document.createElement('button');btn.type='button';btn.textContent=day;if(iso<MIN_ALLOWED_DATE||iso>t)btn.className='p-1.5 text-slate-300 font-bold rounded-xl cursor-not-allowed';else{const sel=(activeCalTarget==='from'&&iso===currentStartDate)||(activeCalTarget==='to'&&iso===currentEndDate);btn.className=`p-1.5 font-bold rounded-xl ${sel?'bg-[#0ea57a] text-white shadow-xs':'text-slate-800 hover:bg-slate-100 cursor-pointer'}`;btn.onclick=()=>selectCalendarDate(iso);}grid.appendChild(btn);}
     }
-    async function selectCalendarDate(iso){if(activeCalTarget==='from'){currentStartDate=iso;if(currentStartDate>currentEndDate)currentEndDate=currentStartDate;toggleCustomCalendar('to');}else{currentEndDate=iso;if(currentEndDate<currentStartDate)currentStartDate=currentEndDate;$('customCalendarPopup').classList.add('hidden');resetPillStyles();}setT('fromDisplay',isoToDisplay(currentStartDate));setT('toDisplay',isoToDisplay(currentEndDate));await updateDashboardForDateRange();}
+    async function selectCalendarDate(iso){const maxT=getTodayIso();if(iso<MIN_ALLOWED_DATE||iso>maxT)return;if(activeCalTarget==='from'){currentStartDate=iso;if(currentStartDate>currentEndDate)currentEndDate=currentStartDate;toggleCustomCalendar('to');}else{currentEndDate=iso;if(currentEndDate<currentStartDate)currentStartDate=currentEndDate;$('customCalendarPopup').classList.add('hidden');resetPillStyles();}setT('fromDisplay',isoToDisplay(currentStartDate));setT('toDisplay',isoToDisplay(currentEndDate));await updateDashboardForDateRange();}
     document.addEventListener('click',e=>{const p=$('customCalendarPopup');if(p&&!p.contains(e.target)&&!$('fromPillBtn').contains(e.target)&&!$('toPillBtn').contains(e.target)){p.classList.add('hidden');resetPillStyles();}});
     document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('domainsModal').classList.contains('hidden'))closeDomainsModal();});
     function parseCsvLine(line){const res=[];let cur='',q=false;for(const ch of line){if(ch==='"')q=!q;else if(ch===','&&!q){res.push(cur.trim());cur='';}else cur+=ch;}return[...res,cur.trim()].map(s=>s.replace(/^"|"$/g,'').trim());}
